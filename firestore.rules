@@ -1,0 +1,330 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTripCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isTripMember(tripId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/trips/$(tripId)) &&
+             request.auth.uid in get(/databases/$(database)/documents/trips/$(tripId)).data.memberUids;
+    }
+
+    function isTripActiveAndMember(tripId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/trips/$(tripId)) &&
+             get(/databases/$(database)/documents/trips/$(tripId)).data.status == 'ACTIVE' &&
+             request.auth.uid in get(/databases/$(database)/documents/trips/$(tripId)).data.memberUids;
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             data.voiceCommandsEnabled is bool &&
+             (!('bikeModel' in data) || (data.bikeModel is string && data.bikeModel.size() <= 60)) &&
+             (!('activeTripId' in data) || (data.activeTripId is string && data.activeTripId.size() <= 128)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTripHistory(data) {
+      return data.tripCode is string && data.tripCode.size() >= 4 && data.tripCode.size() <= 12 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             (!('destinationName' in data) || (data.destinationName is string && data.destinationName.size() <= 120)) &&
+             data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 864000 &&
+             data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 50000 &&
+             data.maxSpeedKmh is number && data.maxSpeedKmh >= 0 && data.maxSpeedKmh <= 500 &&
+             data.riderCount is int && data.riderCount >= 1 && data.riderCount <= 20 &&
+             data.riderNames is list && data.riderNames.size() <= 20 &&
+             (data.riderNames.size() == 0 || data.riderNames[0] is string) &&
+             data.endedAt is timestamp && data.endedAt <= request.time &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidRiderFriend(data) {
+      return data.friendUid is string && data.friendUid.size() >= 1 && data.friendUid.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             (!('bikeModel' in data) || (data.bikeModel is string && data.bikeModel.size() <= 60)) &&
+             data.ridesTogether is int && data.ridesTogether >= 1 && data.ridesTogether <= 10000 &&
+             data.lastRodeAt is timestamp && data.lastRodeAt <= request.time &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidTripRoom(data, tripId) {
+      return data.code is string && data.code == tripId && isValidTripCode(data.code) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 50 &&
+             data.status in ['ACTIVE', 'ENDED'] &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 12 &&
+             data.memberUids[0] is string &&
+             (!('destinationName' in data) || (data.destinationName is string && data.destinationName.size() <= 120)) &&
+             (!('destLat' in data) || (data.destLat is number && data.destLat >= -90 && data.destLat <= 90)) &&
+             (!('destLng' in data) || (data.destLng is number && data.destLng >= -180 && data.destLng <= 180)) &&
+             (!('routePoints' in data) || (data.routePoints is list && data.routePoints.size() <= 300 && (data.routePoints.size() == 0 || data.routePoints[0] is string))) &&
+             (!('routeDistanceKm' in data) || (data.routeDistanceKm is number && data.routeDistanceKm >= 0 && data.routeDistanceKm <= 50000)) &&
+             (!('routeDurationMin' in data) || (data.routeDurationMin is int && data.routeDurationMin >= 0 && data.routeDurationMin <= 100000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time &&
+             (!('endedAt' in data) || (data.endedAt is timestamp && data.endedAt <= request.time));
+    }
+
+    function isValidRiderPresence(data, riderUid) {
+      return data.uid is string && data.uid == riderUid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             (!('bikeModel' in data) || (data.bikeModel is string && data.bikeModel.size() <= 60)) &&
+             data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+             data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+             data.speedKmh is number && data.speedKmh >= 0 && data.speedKmh <= 450 &&
+             data.bearing is number && data.bearing >= 0 && data.bearing <= 360 &&
+             data.muted is bool &&
+             data.speaking is bool &&
+             data.voiceControlActive is bool &&
+             data.headsetConnected is bool &&
+             data.online is bool &&
+             data.trailPoints is list && data.trailPoints.size() <= 150 &&
+             (data.trailPoints.size() == 0 || data.trailPoints[0] is string) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSharedPins(data) {
+      return data.pins is list && data.pins.size() <= 25 &&
+             (data.pins.size() == 0 || (data.pins[0] is string && data.pins[0].size() <= 300)) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWebRtcSignal(data, pairId) {
+      return data.callerUid is string && data.callerUid.size() >= 1 && data.callerUid.size() <= 128 &&
+             data.calleeUid is string && data.calleeUid.size() >= 1 && data.calleeUid.size() <= 128 &&
+             data.callerUid != data.calleeUid &&
+             pairId == (data.callerUid + '_' + data.calleeUid) &&
+             (!('offerSdp' in data) || (data.offerSdp is string && data.offerSdp.size() <= 16000)) &&
+             (!('answerSdp' in data) || (data.answerSdp is string && data.answerSdp.size() <= 16000)) &&
+             data.callerCandidates is list && data.callerCandidates.size() <= 40 &&
+             (data.callerCandidates.size() == 0 || (data.callerCandidates[0] is string && data.callerCandidates[0].size() <= 1000)) &&
+             data.calleeCandidates is list && data.calleeCandidates.size() <= 40 &&
+             (data.calleeCandidates.size() == 0 || (data.calleeCandidates[0] is string && data.calleeCandidates[0].size() <= 1000)) &&
+             data.sessionEpoch is int && data.sessionEpoch >= 1 && data.sessionEpoch <= 10000 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- USER PROFILES & SUBCOLLECTIONS ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'voiceCommandsEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'bikeModel', 'voiceCommandsEnabled', 'activeTripId', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bikeModel', 'voiceCommandsEnabled', 'activeTripId', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /tripHistory/{historyId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(historyId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(historyId) &&
+                         incoming().keys().hasAll(['tripCode', 'title', 'durationSec', 'distanceKm', 'maxSpeedKmh', 'riderCount', 'riderNames', 'endedAt', 'createdAt']) &&
+                         incoming().keys().hasOnly(['tripCode', 'title', 'destinationName', 'durationSec', 'distanceKm', 'maxSpeedKmh', 'riderCount', 'riderNames', 'endedAt', 'createdAt']) &&
+                         isValidTripHistory(incoming());
+
+        allow delete: if isOwner(userId) && isValidId(historyId);
+      }
+
+      match /friends/{friendId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(friendId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(friendId) &&
+                         incoming().friendUid == friendId &&
+                         incoming().keys().hasAll(['friendUid', 'displayName', 'ridesTogether', 'lastRodeAt', 'createdAt']) &&
+                         incoming().keys().hasOnly(['friendUid', 'displayName', 'bikeModel', 'ridesTogether', 'lastRodeAt', 'createdAt']) &&
+                         isValidRiderFriend(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(friendId) &&
+                         isValidRiderFriend(incoming()) &&
+                         incoming().friendUid == existing().friendUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bikeModel', 'ridesTogether', 'lastRodeAt']);
+
+        allow delete: if isOwner(userId) && isValidId(friendId);
+      }
+    }
+
+    // --- LIVE TRIP ROOMS & SUBCOLLECTIONS ---
+
+    match /trips/{tripId} {
+      // List strictly restricted to trips the authenticated user is a member of
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      // Direct lookup by exact 6-char invite code allowed for members or when joining an ACTIVE trip
+      allow get: if isSignedIn() &&
+                    isValidTripCode(tripId) &&
+                    (resource == null || request.auth.uid in existing().memberUids || existing().status == 'ACTIVE');
+
+      allow create: if isSignedIn() &&
+                       isValidTripCode(tripId) &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().status == 'ACTIVE' &&
+                       incoming().memberUids == [request.auth.uid] &&
+                       incoming().keys().hasAll(['code', 'title', 'hostUid', 'hostName', 'status', 'memberUids', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['code', 'title', 'hostUid', 'hostName', 'status', 'memberUids', 'destinationName', 'destLat', 'destLng', 'routePoints', 'routeDistanceKm', 'routeDurationMin', 'createdAt', 'updatedAt']) &&
+                       isValidTripRoom(incoming(), tripId);
+
+      // Action-based update with Terminal State Locking (once ENDED, no further mutations allowed)
+      allow update: if isSignedIn() &&
+                       isValidTripCode(tripId) &&
+                       isValidTripRoom(incoming(), tripId) &&
+                       existing().status == 'ACTIVE' &&
+                       incoming().code == existing().code &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().hostName == existing().hostName &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Join an active trip (adds only self to memberUids)
+                         (
+                           !(request.auth.uid in existing().memberUids) &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           incoming().status == 'ACTIVE' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+                         ) ||
+                         // Action 2: Leave an active trip (removes only self from memberUids, keeping >= 1 member)
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           !(request.auth.uid in incoming().memberUids) &&
+                           existing().memberUids.hasAll(incoming().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                           incoming().status == 'ACTIVE' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+                         ) ||
+                         // Action 3: Any current member updates the shared destination / road route
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().memberUids == existing().memberUids &&
+                           incoming().status == 'ACTIVE' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['destinationName', 'destLat', 'destLng', 'routePoints', 'routeDistanceKm', 'routeDurationMin', 'updatedAt'])
+                         ) ||
+                         // Action 4: Host ends the trip (terminal transition ACTIVE -> ENDED)
+                         (
+                           existing().hostUid == request.auth.uid &&
+                           incoming().memberUids == existing().memberUids &&
+                           incoming().status == 'ENDED' &&
+                           ('endedAt' in incoming()) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'endedAt', 'updatedAt'])
+                         )
+                       );
+
+      // Live Rider Presence (direct doc gets gated by parent trip membership — zero list queries)
+      match /riders/{riderUid} {
+        allow get: if isValidId(riderUid) && isTripMember(tripId);
+
+        allow create: if isOwner(riderUid) &&
+                         isValidId(riderUid) &&
+                         isValidRiderPresence(incoming(), riderUid) &&
+                         incoming().keys().hasAll(['uid', 'displayName', 'lat', 'lng', 'speedKmh', 'bearing', 'muted', 'speaking', 'voiceControlActive', 'headsetConnected', 'online', 'trailPoints', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['uid', 'displayName', 'bikeModel', 'lat', 'lng', 'speedKmh', 'bearing', 'muted', 'speaking', 'voiceControlActive', 'headsetConnected', 'online', 'trailPoints', 'updatedAt']) &&
+                         isTripActiveAndMember(tripId);
+
+        allow update: if isOwner(riderUid) &&
+                         isValidId(riderUid) &&
+                         isValidRiderPresence(incoming(), riderUid) &&
+                         incoming().uid == existing().uid &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bikeModel', 'lat', 'lng', 'speedKmh', 'bearing', 'muted', 'speaking', 'voiceControlActive', 'headsetConnected', 'online', 'trailPoints', 'updatedAt']) &&
+                         isTripMember(tripId);
+      }
+
+      // Shared Road Pins single document (docId == 'pins')
+      match /shared/{docId} {
+        allow get: if docId == 'pins' && isTripMember(tripId);
+
+        allow create: if docId == 'pins' &&
+                         isValidSharedPins(incoming()) &&
+                         incoming().keys().hasAll(['pins', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['pins', 'updatedAt']) &&
+                         isTripActiveAndMember(tripId);
+
+        allow update: if docId == 'pins' &&
+                         isValidSharedPins(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['pins', 'updatedAt']) &&
+                         isTripActiveAndMember(tripId);
+      }
+
+      // Deterministic Peer-to-Peer WebRTC Audio Signaling (pairId == callerUid + '_' + calleeUid)
+      match /signals/{pairId} {
+        allow get: if isValidId(pairId) &&
+                      isTripMember(tripId) &&
+                      (resource == null || request.auth.uid == existing().callerUid || request.auth.uid == existing().calleeUid);
+
+        allow create: if isValidId(pairId) &&
+                         isValidWebRtcSignal(incoming(), pairId) &&
+                         (request.auth.uid == incoming().callerUid || request.auth.uid == incoming().calleeUid) &&
+                         incoming().keys().hasAll(['callerUid', 'calleeUid', 'callerCandidates', 'calleeCandidates', 'sessionEpoch', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['callerUid', 'calleeUid', 'offerSdp', 'answerSdp', 'callerCandidates', 'calleeCandidates', 'sessionEpoch', 'updatedAt']) &&
+                         isTripActiveAndMember(tripId);
+
+        allow update: if isValidId(pairId) &&
+                         isValidWebRtcSignal(incoming(), pairId) &&
+                         incoming().callerUid == existing().callerUid &&
+                         incoming().calleeUid == existing().calleeUid &&
+                         (
+                           // Caller updates offerSdp, callerCandidates, or restarts sessionEpoch
+                           (
+                             request.auth.uid == existing().callerUid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['offerSdp', 'answerSdp', 'callerCandidates', 'calleeCandidates', 'sessionEpoch', 'updatedAt'])
+                           ) ||
+                           // Callee updates answerSdp or calleeCandidates
+                           (
+                             request.auth.uid == existing().calleeUid &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['answerSdp', 'calleeCandidates', 'updatedAt'])
+                           )
+                         ) &&
+                         isTripActiveAndMember(tripId);
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">MotoMesh</string>
+    <string name="tagline">Continuous Rider Intercom &amp; Live Pack Routes</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_in_subtitle">Hands-free helmet voice intercom and live route sharing with your riding pack until the trip ends.</string>
+    <string name="start_ride">Start a Ride</string>
+    <string name="join_ride">Join with Code</string>
+    <string name="resume_ride">Resume Active Ride</string>
+    <string name="end_trip">End Trip</string>
+    <string name="leave_trip">Leave Ride</string>
+    <string name="mic_live">MIC LIVE</string>
+    <string name="mic_muted">MUTED</string>
+    <string name="voice_cmd_hint">Say \"Mute\" or \"Unmute\" via headphones</string>
+    <string name="headset_connected">Headset Ready</string>
+    <string name="headset_disconnected">Connect Headphones</string>
+    <string name="share_invite_subject">Join my MotoMesh ride</string>
+    <string name="notification_channel_name">Active Ride Intercom &amp; GPS</string>
+    <string name="notification_channel_desc">Keeps your group internet voice call and live GPS route sharing active until the trip ends.</string>
+    <string name="permission_rationale_title">Ride Cockpit Permissions</string>
+    <string name="permission_rationale_body">MotoMesh needs Location to share your live GPS route, Microphone for the ongoing internet voice call and spoken Mute/Unmute commands, and Bluetooth/Notifications for helmet headsets and screen-off continuity.</string>
+</resources>

@@ -1,0 +1,152 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated motorcycle rider profile and intercom preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the rider." },
+        "displayName": { "type": "string", "description": "Rider display name or callsign (1-50 chars)." },
+        "bikeModel": { "type": "string", "description": "Optional motorcycle model name (0-60 chars)." },
+        "voiceCommandsEnabled": { "type": "boolean", "description": "Whether hands-free headphone voice mute/unmute is enabled by default." },
+        "activeTripId": { "type": "string", "description": "Optional active 6-character trip code." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of profile creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "voiceCommandsEnabled", "createdAt", "updatedAt"]
+    },
+    "TripHistoryRecord": {
+      "title": "TripHistoryRecord",
+      "description": "Completed ride summary persisted in the rider's personal history.",
+      "type": "object",
+      "properties": {
+        "tripCode": { "type": "string", "description": "6-character ride room code." },
+        "title": { "type": "string", "description": "Trip title (1-80 chars)." },
+        "destinationName": { "type": "string", "description": "Optional destination name (0-120 chars)." },
+        "durationSec": { "type": "integer", "description": "Total ride duration in seconds." },
+        "distanceKm": { "type": "number", "description": "Total ridden distance in kilometers." },
+        "maxSpeedKmh": { "type": "number", "description": "Peak speed recorded during the trip in km/h." },
+        "riderCount": { "type": "integer", "description": "Number of riders who participated." },
+        "riderNames": { "type": "array", "description": "List of participating rider callsigns (max 12)." },
+        "endedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when trip ended (FieldValue.serverTimestamp())." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of record creation (FieldValue.serverTimestamp())." }
+      },
+      "required": ["tripCode", "title", "durationSec", "distanceKm", "maxSpeedKmh", "riderCount", "riderNames", "endedAt", "createdAt"]
+    },
+    "RiderFriend": {
+      "title": "RiderFriend",
+      "description": "Saved riding buddy from past or current group rides.",
+      "type": "object",
+      "properties": {
+        "friendUid": { "type": "string", "description": "Firebase Auth UID of the riding friend." },
+        "displayName": { "type": "string", "description": "Friend display name or callsign." },
+        "bikeModel": { "type": "string", "description": "Optional bike model." },
+        "ridesTogether": { "type": "integer", "description": "Count of group rides completed together." },
+        "lastRodeAt": { "type": "string", "format": "date-time", "description": "Server timestamp of most recent shared ride." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of friend record creation." }
+      },
+      "required": ["friendUid", "displayName", "ridesTogether", "lastRodeAt", "createdAt"]
+    },
+    "TripRoom": {
+      "title": "TripRoom",
+      "description": "Live group ride room keyed by its 6-character uppercase invite code.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "description": "6-character uppercase alphanumeric trip join code." },
+        "title": { "type": "string", "description": "Ride name (1-80 chars)." },
+        "hostUid": { "type": "string", "description": "UID of the host who created the trip." },
+        "hostName": { "type": "string", "description": "Display name of the host." },
+        "status": { "type": "string", "enum": ["ACTIVE", "ENDED"], "description": "Lifecycle status of the trip." },
+        "memberUids": { "type": "array", "description": "Bounded list (1-12) of authenticated member UIDs." },
+        "destinationName": { "type": "string", "description": "Optional shared destination name." },
+        "destLat": { "type": "number", "description": "Optional destination latitude." },
+        "destLng": { "type": "number", "description": "Optional destination longitude." },
+        "routePoints": { "type": "array", "description": "Optional downsampled shared route coordinates as 'lat,lng' strings (max 300)." },
+        "routeDistanceKm": { "type": "number", "description": "Optional planned route distance in km." },
+        "routeDurationMin": { "type": "integer", "description": "Optional estimated route duration in minutes." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of trip start (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of latest trip update (FieldValue.serverTimestamp())." },
+        "endedAt": { "type": "string", "format": "date-time", "description": "Optional server timestamp when trip ended." }
+      },
+      "required": ["code", "title", "hostUid", "hostName", "status", "memberUids", "createdAt", "updatedAt"]
+    },
+    "RiderPresence": {
+      "title": "RiderPresence",
+      "description": "Real-time GPS telemetry, trail breadcrumbs, and intercom audio state for one rider in a trip.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Rider UID matching document ID." },
+        "displayName": { "type": "string", "description": "Rider callsign." },
+        "bikeModel": { "type": "string", "description": "Optional bike label." },
+        "lat": { "type": "number", "description": "Current latitude (-90..90)." },
+        "lng": { "type": "number", "description": "Current longitude (-180..180)." },
+        "speedKmh": { "type": "number", "description": "Current speed in km/h (0..450)." },
+        "bearing": { "type": "number", "description": "Heading bearing in degrees (0..360)." },
+        "muted": { "type": "boolean", "description": "Whether the rider's intercom mic is currently muted." },
+        "speaking": { "type": "boolean", "description": "Whether the rider is actively transmitting voice." },
+        "voiceControlActive": { "type": "boolean", "description": "Whether hands-free voice mute/unmute listening is active." },
+        "headsetConnected": { "type": "boolean", "description": "Whether Bluetooth or wired headphones are connected." },
+        "online": { "type": "boolean", "description": "Whether rider is currently active in the trip." },
+        "trailPoints": { "type": "array", "description": "Recent GPS trail breadcrumbs as 'lat,lng' strings (max 150)." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of latest telemetry heartbeat." }
+      },
+      "required": ["uid", "displayName", "lat", "lng", "speedKmh", "bearing", "muted", "speaking", "voiceControlActive", "headsetConnected", "online", "trailPoints", "updatedAt"]
+    },
+    "SharedPinsDoc": {
+      "title": "SharedPinsDoc",
+      "description": "Single fixed document holding bounded road alert pins (fuel, hazard, regroup, scenic) for a trip.",
+      "type": "object",
+      "properties": {
+        "pins": { "type": "array", "description": "Bounded list (max 25) of encoded pin strings 'id|type|lat|lng|label|authorName|epochMs'." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of latest pin update." }
+      },
+      "required": ["pins", "updatedAt"]
+    },
+    "WebRtcSignal": {
+      "title": "WebRtcSignal",
+      "description": "Peer-to-peer WebRTC voice call signaling document keyed deterministically by sorted pair 'uidA_uidB'.",
+      "type": "object",
+      "properties": {
+        "callerUid": { "type": "string", "description": "Lexicographically smaller UID acting as deterministic WebRTC offerer." },
+        "calleeUid": { "type": "string", "description": "Lexicographically larger UID acting as deterministic WebRTC answerer." },
+        "offerSdp": { "type": "string", "description": "Optional SDP offer string." },
+        "answerSdp": { "type": "string", "description": "Optional SDP answer string." },
+        "callerCandidates": { "type": "array", "description": "Bounded list (max 40) of ICE candidate strings 'sdpMid|sdpMLineIndex|candidate' from caller." },
+        "calleeCandidates": { "type": "array", "description": "Bounded list (max 40) of ICE candidate strings 'sdpMid|sdpMLineIndex|candidate' from callee." },
+        "sessionEpoch": { "type": "integer", "description": "Monotonic session counter allowing clean WebRTC renegotiation on reconnect." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of latest signaling update." }
+      },
+      "required": ["callerUid", "calleeUid", "callerCandidates", "calleeCandidates", "sessionEpoch", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private rider profile and preferences scoped to owner UID."
+    },
+    "/users/{userId}/tripHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/TripHistoryRecord" },
+      "description": "Completed trip summaries owned by the rider."
+    },
+    "/users/{userId}/friends/{friendId}": {
+      "schema": { "$ref": "#/entities/RiderFriend" },
+      "description": "Saved riding friends owned by the rider."
+    },
+    "/trips/{tripId}": {
+      "schema": { "$ref": "#/entities/TripRoom" },
+      "description": "Live group ride room keyed by its 6-character uppercase invite code."
+    },
+    "/trips/{tripId}/riders/{riderUid}": {
+      "schema": { "$ref": "#/entities/RiderPresence" },
+      "description": "Live GPS, speed, trail, and intercom state per rider inside a trip."
+    },
+    "/trips/{tripId}/shared/{docId}": {
+      "schema": { "$ref": "#/entities/SharedPinsDoc" },
+      "description": "Shared road pins document (docId == 'pins') for an active trip."
+    },
+    "/trips/{tripId}/signals/{pairId}": {
+      "schema": { "$ref": "#/entities/WebRtcSignal" },
+      "description": "Deterministic peer-to-peer WebRTC audio signaling between two trip members."
+    }
+  }
+}

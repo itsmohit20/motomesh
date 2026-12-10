@@ -1,0 +1,6 @@
+{
+  "name": "MotoMesh",
+  "description": "Motorcycle group internet voice intercom with hands-free headphone mute/unmute and live OpenStreetMap route sharing until the trip ends.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
